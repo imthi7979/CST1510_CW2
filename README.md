@@ -1,84 +1,43 @@
-# COVID-19 Data Analysis App (CST1510_CW2)
+# COVID-19 Data Analysis Dashboard
 
-A multi-page Streamlit application for exploring country-level COVID-19 metrics with bcrypt authentication, SQLite storage, interactive filtering and charts, CRUD controls, and a data-summary AI assistant. It is designed for students and analysts who want a self-contained local dashboard backed by a relational database.
+A Python based web application developed for the CST1510 CW2 at Middlesex University Dubai.
 
-**Data:** Country-level COVID-19 dataset (`country`, `continent`, `cases`, `deaths`, `recovered`, `tests`, `population`, `active`) fetched by `fetch_data.py` into `DATA/raw.csv` and loaded into `DATA/app.db` by `load_data.py`.
+The application allows registered users to explore, analyse and manage COVID-19 data through an interactive dashboard, plus ask an AI assistant questions about dataset summaries.
 
-## Run it
+## Live Application
+
+Local run instructions are in **Installation and Usage** below (no hosted deployment URL is currently published).
+
+## Features
+
+- COVID-19 data collection through an API into `DATA/raw.csv`.
+- User registration and login.
+- Secure password hashing using bcrypt.
+- SQLite database storage.
+- Data searching, sorting and filtering.
+- Interactive charts and statistics.
+- Adding, editing and deleting records.
+- AI-assisted data summary chat (`pages/4_Ask_AI.py` and `app_model/ai.py`).
+- 11 automated tests using pytest (`tests/test_project.py`).
+
+## Data Source
+
+Country-level COVID-19 dataset (`country`, `continent`, `cases`, `deaths`, `recovered`, `tests`, `population`, `active`) fetched by `fetch_data.py` into `DATA/raw.csv` and loaded into `DATA/app.db` by `load_data.py`.
+
+## Technologies Used
+
+- Python
+- Streamlit
+- Pandas
+- SQLite
+- bcrypt
+- Requests
+- OpenAI SDK (Groq-compatible)
+- pytest
+
+## Installation and Usage
+
+Install the required libraries:
 
 ```bash
 python3 -m pip install -r requirements.txt
-python3 fetch_data.py        # get the data from the API
-python3 load_data.py         # put it in the database
-streamlit run main.py        # start the appcat << 'EOF' > pages/4_Ask_AI.py
-"""
-pages/4_Ask_AI.py - Week 12: chat with an AI about your data.
-"""
-
-import os
-
-import streamlit as st
-
-from app_model.ai import AI_PROVIDER, ask_ai
-from app_model.db import connect_database
-from app_model.records import get_all_records
-from app_model.session import require_login
-
-st.set_page_config(page_title="Ask AI", layout="wide")
-require_login()
-
-
-def find_api_key():
-    """Look in an environment variable first, then in .streamlit/secrets.toml."""
-    key = os.environ.get("AI_API_KEY")
-    if key:
-        return key
-    try:
-        return st.secrets["AI_API_KEY"]
-    except Exception:
-        return None
-
-
-st.title("Ask AI about your data")
-st.caption(f"Provider: {AI_PROVIDER}")
-
-api_key = find_api_key()
-if not api_key:
-    st.info(
-        "This page needs an API key.\n\n"
-        "1. Get a free key at console.groq.com (or use an OpenAI key).\n"
-        "2. Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml`.\n"
-        "3. Paste your key in it, then restart the app."
-    )
-    st.stop()
-
-conn = connect_database()
-df = get_all_records(conn)
-conn.close()
-if df.empty:
-    st.info("The database is empty. Run `python3 load_data.py` first.")
-    st.stop()
-
-if "chat" not in st.session_state:
-    st.session_state["chat"] = []
-
-for message in st.session_state["chat"]:
-    with st.chat_message(message["role"]):
-        st.write(message["content"])
-
-question = st.chat_input("Ask a question about the data")
-if question:
-    with st.chat_message("user"):
-        st.write(question)
-    with st.spinner("Thinking..."):
-        answer = ask_ai(question, df, api_key, st.session_state["chat"])
-    with st.chat_message("assistant"):
-        st.write(answer)
-    st.session_state["chat"] += [
-        {"role": "user", "content": question},
-        {"role": "assistant", "content": answer},
-    ]
-
-if st.session_state["chat"] and st.button("Clear chat"):
-    st.session_state["chat"] = []
-    st.rerun()
